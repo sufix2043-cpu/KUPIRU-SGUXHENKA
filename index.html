@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Сгущёнка — та самая, в синей банке</title>
+<meta name="claude:search" content="Interactive Russian landing page for a condensed milk brand, Сгущёнка. A draggable 3D tin can with three flavour labels, bento cards with recipes, a slider that changes a glossy liquid sphere from runny to thick, and a pancake to drizzle by hand. Cream, cobalt blue and caramel.">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&family=Unbounded:wght@500;800;900&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+tailwind.config={theme:{extend:{colors:{cream:'#FFFDF7',cobalt:'#0047AB',caramel:'#C67D3B',ink:'#18181B'},fontFamily:{d:['Unbounded','sans-serif'],b:['Manrope','sans-serif']}}}}
+</script>
+<style>
+:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-behavior:smooth;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{background:#FFFDF7;overflow-x:hidden}
+canvas.gl{display:block;width:100%;height:100%;background:transparent}
+.pill{border:2px solid #18181B;border-radius:99px;padding:.65rem 1.2rem;font-weight:800;transition:.25s}
+.pill[aria-pressed=true]{background:#18181B;color:#FFFDF7}
+.tilt{transform-style:preserve-3d;transition:transform .15s ease-out}
+.tilt>*{transform:translateZ(28px)}
+:focus-visible{outline:3px solid #C67D3B;outline-offset:3px}
+input[type=range]{accent-color:#C67D3B}
+.wave{animation:w 9s linear infinite}
+@keyframes w{to{transform:translateX(-1440px)}}
+@media(prefers-reduced-motion:reduce){.wave{animation:none}html{scroll-behavior:auto}}
+:root{--hero:#0047AB}
+.hero{background-color:var(--hero);color:#FFFDF7;transition:background-color .7s}
+.hero .pill{border-color:#FFFDF7}
+.hero .pill[aria-pressed=true],.hero .pill:hover{background:#FFFDF7;color:#18181B}
+.pill:hover{transform:translateY(-2px)}
+.orn{height:28px;background:conic-gradient(from 45deg at 50% 50%,#0047AB 25%,#FFFDF7 0 50%,#0047AB 0 75%,#FFFDF7 0) 0 0/28px 28px}
+dialog::backdrop{background:rgba(24,24,27,.6)}
+@media(prefers-reduced-motion:no-preference){
+#halo{animation:rot 40s linear infinite}
+@keyframes rot{to{rotate:360deg}}
+.ltr{display:inline-block;animation:drop .9s cubic-bezier(.2,1.6,.4,1) both,bob 4s ease-in-out infinite}
+@keyframes drop{from{opacity:0;transform:translateY(-120px) scaleY(1.5)}}
+@keyframes bob{50%{translate:0 -8px}}
+.rv{opacity:0;translate:0 60px;scale:.94}
+.rv.in{opacity:1;translate:0;scale:1;transition:opacity .8s,translate .8s cubic-bezier(.2,1.4,.4,1),scale .8s}
+.orn{animation:orn 2s linear infinite}
+@keyframes orn{to{background-position:28px 0}}
+#add{background-image:linear-gradient(110deg,transparent 40%,rgba(255,253,247,.45) 50%,transparent 60%);background-size:250% 100%;animation:shine 2.8s infinite}
+@keyframes shine{from{background-position:150% 0}to{background-position:-100% 0}}
+.rain{position:absolute;top:-30px;width:10px;height:16px;border-radius:50% 50% 50% 50%/65% 65% 35% 35%;background:#FFFDF7;opacity:.3;pointer-events:none;animation:fall linear infinite}
+@keyframes fall{to{transform:translateY(120vh)}}
+.run{animation:run 18s linear infinite}
+@keyframes run{to{transform:translateX(-50%)}}
+}
+</style>
+</head>
+<body class="font-b text-ink">
+
+<header class="sticky z-20 flex flex-wrap gap-2 items-center justify-between px-5 md:px-10 py-3 bg-cream" style="top:env(safe-area-inset-top,0px)">
+  <a href="#" class="font-d font-black text-cobalt text-lg">сгущёнка</a>
+  <nav class="flex gap-6 font-semibold text-sm">
+    <a href="#about" class="hover:text-cobalt">О продукте</a>
+    <a href="#lab" class="hover:text-cobalt">Густота</a>
+    <a href="#kitchen" class="hover:text-cobalt">Кухня</a>
+    <button id="snd" aria-pressed="true">Звук: вкл</button>
+    <button id="cartBtn" class="text-cobalt font-extrabold">Корзина: 0</button>
+  </nav>
+</header>
+
+<main>
+<section class="hero relative px-4 pb-10 text-center overflow-hidden">
+  <h1 class="font-d font-black text-cream leading-none tracking-tighter pt-2 select-none" style="font-size:12.2vw">СГУЩЁНКА</h1>
+  <div class="relative mx-auto max-w-4xl h-[58vh] min-h-[360px] -mt-[5vw]">
+    <div id="halo" class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full transition-colors duration-700" style="width:min(70vh,110vw);aspect-ratio:1;background:repeating-conic-gradient(rgba(255,253,247,.16) 0 8deg,transparent 8deg 16deg);-webkit-mask:radial-gradient(#000 30%,transparent 70%);mask:radial-gradient(#000 30%,transparent 70%)"></div>
+    <div id="hero" class="absolute inset-0 cursor-grab active:cursor-grabbing" style="touch-action:pan-y" tabindex="0" aria-label="3D-банка. Потяните или нажимайте стрелки влево и вправо"></div>
+  </div>
+  <div class="flex flex-wrap justify-center gap-3 mt-3" role="group" aria-label="Вкус">
+    <button class="pill" data-f="0" aria-pressed="true">Классическая</button>
+    <button class="pill" data-f="1" aria-pressed="false">Варёная</button>
+    <button class="pill" data-f="2" aria-pressed="false">С какао</button>
+  </div>
+  <div class="flex flex-wrap justify-center gap-3 mt-4">
+    <input id="nameIn" maxlength="14" placeholder="Ваше имя на банке" aria-label="Ваше имя на банке" class="rounded-full px-5 py-3 text-ink bg-cream font-semibold text-center">
+    <button id="add" class="rounded-full px-6 py-3 font-extrabold bg-ink text-cream">Добавить в корзину</button>
+  </div>
+  <p id="flavorText" class="mt-4 max-w-md mx-auto text-lg" aria-live="polite">Молоко, сахар и ничего лишнего. Тянется с ложки белой лентой.</p>
+  <p class="text-sm opacity-60 mt-1">Покрутите банку, а потом нажмите на неё — будет всплеск</p>
+</section>
+
+<div class="hero text-cream overflow-hidden h-24 -mb-px" aria-hidden="true">
+  <svg class="wave h-full" style="width:2880px" viewBox="0 0 2880 100" preserveAspectRatio="none"><path fill="currentColor" d="M0 50C240 0 480 0 720 50S1200 100 1440 50C1680 0 1920 0 2160 50S2640 100 2880 50V100H0Z"/></svg>
+</div>
+
+<section id="about" class="px-5 md:px-10 py-16">
+  <h2 class="font-d font-extrabold text-cobalt text-3xl md:text-6xl max-w-4xl mb-10">Одна банка, целое детство</h2>
+  <div class="grid md:grid-cols-5 gap-5" style="perspective:1200px">
+    <article class="tilt md:col-span-3 rounded-[2rem] bg-white shadow-xl p-8 md:p-10">
+      <h3 class="font-d font-extrabold text-2xl mb-6">Что внутри</h3>
+      <p class="font-d font-black text-cobalt text-4xl md:text-6xl leading-tight">молоко<br>и сахар</p>
+      <p class="mt-6 max-w-md">Цельное и обезжиренное молоко и сахар. Воду бережно выпариваем под вакуумом, поэтому вкус остаётся сливочным. Без растительных жиров и загустителей.</p>
+    </article>
+    <article class="tilt md:col-span-2 rounded-[2rem] bg-caramel p-8 md:p-10">
+      <h3 class="font-d font-extrabold text-2xl mb-4">Как раньше, только точнее</h3>
+      <p class="font-semibold">Узнаваемая бело-синяя этикетка и вкус по мотивам классического рецепта. А ещё — контроль каждой партии и крышка с ключом: консервный нож больше не нужен.</p>
+    </article>
+    <article class="tilt md:col-span-5 rounded-[2rem] bg-cobalt text-cream p-8 md:p-10">
+      <h3 class="font-d font-extrabold text-2xl mb-5">Рецепты на вечер</h3>
+      <div class="flex flex-wrap gap-2 mb-5">
+        <button class="rec rounded-full border border-cream px-4 py-2 font-semibold" data-r="0" aria-pressed="true">Блины</button>
+        <button class="rec rounded-full border border-cream px-4 py-2 font-semibold" data-r="1" aria-pressed="false">Орешки</button>
+        <button class="rec rounded-full border border-cream px-4 py-2 font-semibold" data-r="2" aria-pressed="false">Варёнка дома</button>
+      </div>
+      <p id="recipe" class="max-w-2xl text-lg" aria-live="polite"></p>
+    </article>
+  </div>
+</section>
+
+<div class="orn" aria-hidden="true"></div>
+<section id="lab" class="px-5 md:px-10 py-20 grid md:grid-cols-2 gap-8 items-center">
+  <div>
+    <h2 class="font-d font-extrabold text-3xl md:text-5xl">Насколько густо?</h2>
+    <p class="mt-4 max-w-md">Двигайте ползунок: от тонкой струйки к варёнке, в которой стоит ложка.</p>
+    <input id="visc" type="range" min="0" max="100" value="20" class="w-full mt-10" aria-label="Густота">
+    <div class="flex justify-between font-semibold text-sm mt-2"><span>Жидкая к блинам</span><span>Густая варёнка</span></div>
+    <p id="vName" class="font-d font-extrabold text-2xl text-cobalt mt-8"></p>
+    <p id="vText" class="mt-2 max-w-md" aria-live="polite"></p>
+  </div>
+  <div id="blob" class="h-[360px] md:h-[480px]" aria-hidden="true"></div>
+</section>
+<section id="kitchen" class="px-5 md:px-10 py-16 grid md:grid-cols-2 gap-6 bg-cobalt">
+  <div class="rounded-[2rem] bg-cream p-8">
+    <h2 class="font-d font-extrabold text-2xl">Сколько банок взять?</h2>
+    <label class="block mt-6 font-semibold">Гостей: <b id="gN">4</b><input id="guests" type="range" min="1" max="30" value="4" class="w-full mt-3"></label>
+    <p id="cans" class="font-d font-black text-5xl text-cobalt mt-6"></p>
+    <p class="mt-2 text-sm">Из расчёта 4 блина на гостя и 20 г на блин.</p>
+  </div>
+  <div class="rounded-[2rem] bg-cream p-8 text-center">
+    <h2 class="font-d font-extrabold text-2xl">Таймер варёнки</h2>
+    <select id="dur" class="mt-4 rounded-full border-2 border-ink px-4 py-2" aria-label="Время варки"><option value="120">2 часа — светлая</option><option value="150">2,5 часа — карамельная</option><option value="180">3 часа — тёмная</option></select>
+    <p id="clock" class="font-d font-black text-5xl text-caramel my-5" style="font-variant-numeric:tabular-nums">2:00:00</p>
+    <div class="flex justify-center gap-3"><button id="go" class="pill">Запустить</button><button id="reset" class="pill">Сбросить</button></div>
+    <p id="hint" class="mt-4 text-sm font-semibold" aria-live="polite">Банка всегда должна быть полностью под водой.</p>
+  </div>
+</section>
+<section class="px-5 py-20 text-center" style="background:#F3D9AE">
+  <h2 class="font-d font-black text-3xl md:text-6xl">Полейте блин сами</h2>
+  <p class="mt-4 max-w-md mx-auto">Зажмите и ведите по блину. Густота берётся из ползунка выше.</p>
+  <canvas id="pan" width="800" height="800" class="mx-auto w-full max-w-xl aspect-square cursor-crosshair" style="touch-action:none" aria-label="Блин, который можно полить сгущёнкой"></canvas>
+  <div class="flex flex-wrap justify-center gap-3">
+    <button id="auto" class="pill">Полить за меня</button>
+    <button id="eat" class="pill">Съесть и взять новый</button>
+  </div>
+</section>
+</main>
+<dialog id="cart" class="rounded-[2rem] bg-cream p-8 w-[min(92vw,420px)]">
+  <h2 class="font-d font-extrabold text-2xl mb-4">Корзина</h2>
+  <div id="items"></div>
+  <p class="mt-4 text-sm opacity-70">Это демо: цены условные, оплата не подключена.</p>
+  <div class="flex gap-3 mt-5"><button id="clear" class="pill">Очистить</button><button id="close" class="pill">Закрыть</button></div>
+</dialog>
+
+<footer class="bg-ink text-cream px-5 md:px-10 py-12">
+  <p class="font-d font-black text-4xl md:text-7xl">Открывай и макай</p>
+  <p class="mt-4 opacity-70">Сгущёнка. Концепт молочного бренда.</p>
+</footer>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* Рецепты */
+const recipes=[
+ 'Тесто: 2 яйца, 500 мл молока, 200 г муки, щепотка соли, 2 ст. л. масла. Жарьте тонкие блины по минуте с каждой стороны и поливайте сгущёнкой.',
+ 'Песочное тесто: 200 г масла, 2 яйца, 100 г сахара, 400 г муки. Испеките половинки в орешнице, наполните варёной сгущёнкой и соедините.',
+ 'Банку без этикетки положите набок в кастрюлю и залейте водой с большим запасом. Варите на слабом огне 2–3 часа, постоянно подливая кипяток: банка всё время должна быть под водой, иначе может взорваться. Открывайте только полностью остывшей.'];
+function setRecipe(i){$('#recipe').textContent=recipes[i];$$('.rec').forEach((b,n)=>{b.setAttribute('aria-pressed',n==i);b.classList.toggle('bg-cream',n==i);b.classList.toggle('text-cobalt',n==i)})}
+$$('.rec').forEach(b=>b.onclick=()=>setRecipe(+b.dataset.r));setRecipe(0);
+
+/* Наклон карточек */
+if(!calm)$$('.tilt').forEach(c=>{
+ c.onpointermove=e=>{if(e.pointerType!='mouse')return;const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width-.5,y=(e.clientY-r.top)/r.height-.5;c.style.transform=`rotateX(${-y*7}deg) rotateY(${x*7}deg)`};
+ c.onpointerleave=()=>c.style.transform=''});
+
+/* Густота: тексты */
+const vis=$('#visc');
+function viscText(){const v=+vis.value;const t=v<34?['Жидкая','Льётся лентой. Для блинов, сырников, каши и кофе.']:v<67?['Тягучая','Держится на ложке. Для мороженого, бисквита и гренок.']:['Варёнка','Плотная карамель. Для орешков, вафельных тортов и трубочек.'];$('#vName').textContent=t[0];$('#vText').textContent=t[1]}
+vis.oninput=viscText;viscText();
+
+/* Этикетки */
+const F=[
+ {bg:'#FFFDF7',c:'#0047AB',a:'#0047AB',halo:'#0047AB',sub:'ЦЕЛЬНАЯ С САХАРОМ',t:'Молоко, сахар и ничего лишнего. Тянется с ложки белой лентой.'},
+ {bg:'#F3D9AE',c:'#7A3F12',a:'#C67D3B',halo:'#C67D3B',sub:'ВАРЁНАЯ КАРАМЕЛЬНАЯ',t:'Долгая варка превращает молоко в густую карамель. Ложкой прямо из банки.'},
+ {bg:'#4A2A1C',c:'#FFF0D2',a:'#C67D3B',halo:'#4A2A1C',sub:'С НАТУРАЛЬНЫМ КАКАО',t:'Настоящее какао и мягкая горчинка. Для бутербродов и горячих напитков.'}];
+const label=document.createElement('canvas');label.width=2048;label.height=684;
+function paint(x,f){
+ x.fillStyle=f.bg;x.fillRect(0,0,2048,684);
+ for(const y of[0,554]){x.fillStyle=f.c;x.fillRect(0,y,2048,130);
+  for(let i=0;i<16;i++){const p=i*128;
+   [[f.bg,60],[f.a==f.c?f.c:f.a,36],[f.bg,14]].forEach(([col,s])=>{x.fillStyle=col;x.beginPath();x.moveTo(p+64,y+65-s);x.lineTo(p+64+s,y+65);x.lineTo(p+64,y+65+s);x.lineTo(p+64-s,y+65);x.fill()})}}
+ x.textAlign='center';x.textBaseline='middle';
+ for(const m of[512,1536]){
+  x.fillStyle=f.c;x.font='900 108px Unbounded, sans-serif';x.fillText(myName,m,305,800);
+  x.font='800 38px Manrope, sans-serif';x.fillText('МОЛОКО СГУЩЁННОЕ',m,202);
+  x.fillRect(m-360,385,720,68);x.fillStyle=f.bg;x.fillText(f.sub,m,421,690);
+  x.fillStyle=f.c;x.font='600 32px Manrope, sans-serif';x.fillText('масса нетто 380 г',m,505)}
+ for(const p of[0,1024,2048]){x.strokeStyle=f.c;x.lineWidth=8;for(let r=30;r<=62;r+=16){x.beginPath();x.arc(p,342,r,0,7);x.stroke()}}
+}
+let current=0,texture,spin=0,myName='СГУЩЁНКА';
+const lx=label.getContext('2d');
+function setFlavor(i){
+ if(i==current)return;current=i;
+ const old=document.createElement('canvas');old.width=2048;old.height=684;old.getContext('2d').drawImage(label,0,0);
+ const next=old.cloneNode();paint(next.getContext('2d'),F[i]);
+ $$('[data-f]').forEach((b,n)=>b.setAttribute('aria-pressed',n==i));
+ $('#flavorText').textContent=F[i].t;document.documentElement.style.setProperty('--hero',['#0047AB','#9C5A22','#3B2116'][i]);
+ if(!calm)spin+=Math.PI*2;
+ const start=performance.now();
+ (function fade(now){if(current!=i)return;const k=calm?1:Math.max(0,Math.min(1,(now-start)/600));
+  lx.globalAlpha=1;lx.drawImage(old,0,0);lx.globalAlpha=k;lx.drawImage(next,0,0);lx.globalAlpha=1;
+  if(texture)texture.needsUpdate=true;if(k<1)requestAnimationFrame(fade)})(start);
+}
+$$('[data-f]').forEach(b=>b.onclick=()=>setFlavor(+b.dataset.f));
+paint(lx,F[0]);
+
+/* Three.js */
+const col=h=>new THREE.Color(h).convertSRGBToLinear();
+function stage(el,z){
+ const r=new THREE.WebGLRenderer({alpha:true,antialias:true});
+ r.setPixelRatio(Math.min(devicePixelRatio,2));r.outputEncoding=THREE.sRGBEncoding;
+ r.domElement.className='gl';el.appendChild(r.domElement);
+ const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(35,1,.1,100);
+ const e=document.createElement('canvas');e.width=512;e.height=256;const g=e.getContext('2d');
+ const gr=g.createLinearGradient(0,0,0,256);gr.addColorStop(0,'#fff');gr.addColorStop(.55,'#b9b2a6');gr.addColorStop(1,'#4a4038');
+ g.fillStyle=gr;g.fillRect(0,0,512,256);g.fillStyle='#fff';g.fillRect(60,40,50,150);g.fillRect(330,60,90,60);
+ const et=new THREE.CanvasTexture(e);et.mapping=THREE.EquirectangularReflectionMapping;et.encoding=THREE.sRGBEncoding;
+ scene.environment=new THREE.PMREMGenerator(r).fromEquirectangular(et).texture;
+ scene.add(new THREE.AmbientLight(0xffffff,.35));
+ const d=new THREE.DirectionalLight(0xfff4e0,.8);d.position.set(3,4,5);scene.add(d);
+ const s={r,scene,cam,on:true};
+ new ResizeObserver(()=>{const w=el.clientWidth,h=el.clientHeight;if(!w||!h)return;r.setSize(w,h,false);cam.aspect=w/h;cam.position.z=z/Math.min(1,cam.aspect);cam.updateProjectionMatrix()}).observe(el);
+ new IntersectionObserver(a=>s.on=a[0].isIntersecting).observe(el);
+ return s;
+}
+try{
+ const hero=stage($('#hero'),6.4),blob=stage($('#blob'),5.4);
+ texture=new THREE.CanvasTexture(label);texture.encoding=THREE.sRGBEncoding;texture.anisotropy=8;
+ const metal=new THREE.MeshStandardMaterial({color:col('#d9dce0'),metalness:.85,roughness:.25});
+ const can=new THREE.Group(),body=new THREE.Group();can.add(body);hero.scene.add(can);
+ const add=(geo,mat,y,flat)=>{const m=new THREE.Mesh(geo,mat);m.position.y=y;if(flat)m.rotation.x=Math.PI/2;body.add(m);return m};
+ add(new THREE.CylinderGeometry(1,1,2.1,96,1,true),new THREE.MeshStandardMaterial({map:texture,roughness:.4,metalness:.05,envMapIntensity:.45}),0).rotation.y=-Math.PI/2;
+ for(const s of[1,-1]){
+  add(new THREE.CylinderGeometry(.98,.98,.08,96),metal,s*1.08);
+  add(new THREE.TorusGeometry(1,.055,16,96),metal,s*1.08,true);
+  [.82,.62,.3].forEach(q=>add(new THREE.TorusGeometry(q,.018,8,80),metal,s*1.125,true));
+ }
+ const milk=new THREE.MeshStandardMaterial({color:col('#fff6df'),roughness:.08,metalness:.1});
+ const pts=[];for(let i=0;i<=24;i++){const a=i/24*Math.PI;pts.push(new THREE.Vector2(Math.sin(a)*Math.pow(Math.sin(a/2),1.6),Math.cos(a)*1.35))}
+ const dg=new THREE.LatheGeometry(pts.reverse(),24);
+ const drops=Array.from({length:11},(_,i)=>{const m=new THREE.Mesh(dg,milk);m.scale.setScalar(.07+(i%4)*.033);hero.scene.add(m);return m});
+
+ const path=new THREE.CatmullRomCurve3(Array.from({length:40},(_,i)=>{const u=i/39,a=u*Math.PI*3.4,r=1.42+Math.sin(u*9)*.12;return new THREE.Vector3(Math.cos(a)*r,-1.25+u*2.3+Math.sin(u*14)*.08,Math.sin(a)*r)}));
+ const tg=new THREE.TubeGeometry(path,240,.1,16),tp=tg.attributes.position,v=new THREE.Vector3();
+ for(let i=0;i<=240;i++){const c=path.getPointAt(i/240),w=Math.pow(Math.sin(Math.PI*(i/240)*.96+.06),.7)*(1+.3*Math.sin(i*.11));
+  for(let j=0;j<=16;j++){const n=i*17+j;v.fromBufferAttribute(tp,n).sub(c).multiplyScalar(w).add(c);tp.setXYZ(n,v.x,v.y,v.z)}}
+ const ribbon=new THREE.Mesh(tg,milk);can.add(ribbon);
+ const tones=[col('#fff6df'),col('#c67d3b'),col('#5a3420')];
+ let burst=0,pour=0,seen=0,downX=0;
+ let drag=false,px=0,py=0,ry=0,rx=0,vel=0,mx=0,my=0;
+ const el=$('#hero');
+ el.onpointerdown=e=>{downX=e.clientX;drag=true;px=e.clientX;py=e.clientY;el.setPointerCapture(e.pointerId)};
+ el.onpointerup=e=>{drag=false;if(Math.abs(e.clientX-downX)<6){burst=1;pour=0;if(!calm)spin+=Math.PI*2}};
+ el.onpointercancel=()=>drag=false;
+ addEventListener('pointermove',e=>{
+  mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5;
+  if(drag){vel=(e.clientX-px)*.01;ry+=vel;rx=Math.max(-.9,Math.min(.9,rx+(e.clientY-py)*.006));px=e.clientX;py=e.clientY}});
+ el.onkeydown=e=>{if(e.key=='ArrowLeft')ry-=.4;if(e.key=='ArrowRight')ry+=.4};
+
+ const sg=new THREE.SphereGeometry(1.3,72,54),base=sg.attributes.position.array.slice();
+ const sm=new THREE.MeshStandardMaterial({roughness:.1,metalness:.15});
+ const ball=new THREE.Mesh(sg,sm);blob.scene.add(ball);
+ const thin=col('#fff0c8'),thick=col('#9a5220');
+ let phase=0,k=.2,last=performance.now(),t=0;
+ (function loop(now){
+  requestAnimationFrame(loop);
+  const dt=Math.max(0,Math.min(.05,(now-last)/1000));last=now;if(!calm)t+=dt;
+  if(hero.on){
+   if(!drag){ry+=vel+(calm?0:dt*.25);vel*=.93;rx*=.97}
+   can.rotation.y+=(ry+spin+mx*.6-can.rotation.y)*.08;
+   can.rotation.x+=(rx+my*.35+.12-can.rotation.x)*.08;
+   can.rotation.z+=(-mx*.18-.08-can.rotation.z)*.05;
+   drops.forEach((d,i)=>{const a=i/11*6.283+t*(.18+(i%3)*.04);const q=1+burst*.7;d.position.set(Math.cos(a)*(1.75+(i%2)*.35)*q,(Math.sin(a*2+i)*.55+((i%5)-2)*.42)*q,Math.sin(a)*1.85*q);d.rotation.z=Math.sin(t+i)*.25});
+   if(seen!==current){seen=current;pour=0}
+   pour=calm?1:Math.min(1,pour+dt*.6);burst=calm?0:burst*.95;
+   tg.setDrawRange(0,Math.floor(240*pour)*96);
+   milk.color.lerp(tones[current],.06);
+   ribbon.rotation.y=-t*.5+mx;ribbon.scale.setScalar(1+burst*.25);
+   hero.r.render(hero.scene,hero.cam);
+  }
+  if(blob.on){
+   k+=(vis.value/100-k)*.07;phase+=dt*(calm?0:4.2-3.3*k);
+   const amp=.14-.09*k,p=sg.attributes.position.array;
+   for(let i=0;i<p.length;i+=3){const x=base[i],y=base[i+1],z=base[i+2];
+    const n=1+amp*(Math.sin(2.6*x+phase)+Math.sin(3.1*y+phase*1.3)+Math.sin(2.2*z-phase*.8))/2;
+    p[i]=x*n;p[i+1]=y*n;p[i+2]=z*n}
+   sg.attributes.position.needsUpdate=true;sg.computeVertexNormals();
+   const q=sg.attributes.normal.array;
+   for(let row=0;row<=54;row++){const a=row*73*3,b=a+72*3;for(let j=0;j<3;j++)q[a+j]=q[b+j]=(q[a+j]+q[b+j])/2}
+   sm.color.copy(thin).lerp(thick,k);ball.scale.set(1+k*.1,1-k*.1,1);
+   blob.r.render(blob.scene,blob.cam);
+  }
+ })(last);
+}catch(err){
+ $('#hero').innerHTML='<p class="relative text-cream font-d pt-32">3D недоступно в этом браузере</p>';
+}
+document.fonts&&Promise.all([document.fonts.load('900 100px Unbounded','СГ'),document.fonts.load('800 40px Manrope','СГ')]).then(()=>{paint(lx,F[current]);if(texture)texture.needsUpdate=true});
+</script>
+<script>
+(()=>{
+const c=document.getElementById('pan'),x=c.getContext('2d'),slider=document.getElementById('visc');
+let strokes=[],cur=null,goal=null,auto=0;
+const spots=Array.from({length:70},()=>{const a=Math.random()*7,r=Math.sqrt(Math.random())*280;return[400+Math.cos(a)*r,400+Math.sin(a)*r,4+Math.random()*22]});
+const disc=(px,py,r,f)=>{x.fillStyle=f;x.beginPath();x.arc(px,py,r,0,7);x.fill()};
+function line(p,w,color,dx,dy){x.strokeStyle=color;x.lineWidth=w;x.beginPath();x.moveTo(p[0][0]+dx,p[0][1]+dy);p.forEach(q=>x.lineTo(q[0]+dx,q[1]+dy));x.stroke()}
+function draw(){
+ x.clearRect(0,0,800,800);x.lineCap=x.lineJoin='round';
+ disc(400,415,365,'rgba(80,40,0,.15)');disc(400,400,365,'#FFFDF7');
+ x.strokeStyle='#0047AB';x.lineWidth=12;x.beginPath();x.arc(400,400,340,0,7);x.stroke();
+ disc(400,400,305,'#C98A3C');disc(400,400,288,'#EDBA62');
+ spots.forEach(s=>disc(s[0],s[1],s[2],'rgba(165,90,25,.22)'));
+ x.save();x.beginPath();x.arc(400,400,305,0,7);x.clip();
+ strokes.forEach(s=>{line(s.p,s.w,'rgba(90,45,5,.3)',5,8);line(s.p,s.w,s.c,0,0);line(s.p,s.w*.22,'rgba(255,255,255,.6)',-s.w*.18,-s.w*.18)});
+ x.restore();
+}
+function start(pt){const k=slider.value/100,m=(a,b)=>Math.round(a+(b-a)*k);
+ cur={p:[pt],w:14+k*24,c:`rgb(${m(255,168)},${m(240,95)},${m(200,36)})`,e:.35-.27*k};goal=pt;strokes.push(cur);if(strokes.length>40)strokes.shift()}
+const pos=e=>{const r=c.getBoundingClientRect();return[(e.clientX-r.left)*800/r.width,(e.clientY-r.top)*800/r.height]};
+c.onpointerdown=e=>{auto=0;c.setPointerCapture(e.pointerId);start(pos(e))};
+c.onpointermove=e=>{if(cur&&!auto)goal=pos(e)};
+c.onpointerup=c.onpointercancel=()=>{if(!auto)cur=null};
+document.getElementById('auto').onclick=()=>{auto=1;start([220,230])};
+document.getElementById('eat').onclick=()=>{strokes=[];cur=null;auto=0;draw()};
+function tick(){requestAnimationFrame(tick);if(!cur)return;
+ if(auto){auto++;goal=[400+Math.sin(auto*.11)*200,220+auto*2];if(auto>180){auto=0;cur=null;return}}
+ const l=cur.p[cur.p.length-1],n=[l[0]+(goal[0]-l[0])*cur.e,l[1]+(goal[1]-l[1])*cur.e];
+ if(cur.p.length<600)cur.p.push(n);draw()}
+draw();tick();
+})();
+</script>
+<script>
+(()=>{
+let ac,sound=true;
+function plop(f){if(!sound)return;try{ac=ac||new AudioContext();ac.resume();const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f/3,t+.18);g.gain.setValueAtTime(.15,t);g.gain.exponentialRampToValueAtTime(.001,t+.22);o.connect(g).connect(ac.destination);o.start();o.stop(t+.25)}catch(e){}}
+$('#snd').onclick=e=>{sound=!sound;e.target.textContent='Звук: '+(sound?'вкл':'выкл');e.target.setAttribute('aria-pressed',sound)};
+let dx=0;$('#hero').addEventListener('pointerdown',e=>dx=e.clientX);$('#hero').addEventListener('pointerup',e=>{if(Math.abs(e.clientX-dx)<6)plop(600)});
+$('#nameIn').oninput=e=>{myName=e.target.value.trim().toUpperCase()||'СГУЩЁНКА';paint(lx,F[current]);if(texture)texture.needsUpdate=true};
+const names=['Классическая','Варёная','С какао'],price=[149,169,179];let n=[0,0,0];
+function cart(){$('#cartBtn').textContent='Корзина: '+(n[0]+n[1]+n[2]);let sum=0;const rows=n.map((q,i)=>{sum+=q*price[i];return q?`<p class="flex justify-between py-1"><span>${names[i]} × ${q}</span><b>${q*price[i]} ₽</b></p>`:''}).join('');$('#items').innerHTML=sum?rows+`<p class="font-d font-extrabold mt-3">Итого: ${sum} ₽</p>`:'<p>Пока пусто. Выберите вкус и добавьте банку.</p>'}
+$('#add').onclick=()=>{n[current]++;cart();plop(900)};
+$('#cartBtn').onclick=()=>$('#cart').showModal();
+$('#close').onclick=()=>$('#cart').close();
+$('#clear').onclick=()=>{n=[0,0,0];cart()};
+cart();
+const cans=()=>{const g=+$('#guests').value,c=Math.ceil(g*80/380),a=c%10,b=c%100;$('#gN').textContent=g;$('#cans').textContent=c+' '+(a==1&&b!=11?'банка':a>1&&a<5&&(b<12||b>14)?'банки':'банок')};
+$('#guests').oninput=cans;cans();
+let left=7200,end=0;
+const show=()=>$('#clock').textContent=Math.floor(left/3600)+':'+String(Math.floor(left/60)%60).padStart(2,'0')+':'+String(left%60).padStart(2,'0');
+function reset(){end=0;left=$('#dur').value*60;$('#go').textContent='Запустить';$('#hint').textContent='Банка всегда должна быть полностью под водой.';show()}
+$('#dur').onchange=$('#reset').onclick=reset;
+$('#go').onclick=()=>{plop(500);if(end){end=0;$('#go').textContent='Продолжить';$('#hint').textContent='Таймер на паузе. Если плита включена, следите за водой.'}else if(left){end=Date.now()+left*1000;$('#go').textContent='Пауза';$('#hint').textContent='Проверяйте воду каждые 15–20 минут.'}};
+setInterval(()=>{if(!end)return;left=Math.max(0,Math.ceil((end-Date.now())/1000));show();if(!left){end=0;plop(1200);$('#go').textContent='Запустить';$('#hint').textContent='Готово! Выключите плиту и дайте банке полностью остыть.'}},500);
+})();
+</script>
+<script>
+(()=>{
+const band=document.createElement('div');band.className='overflow-hidden bg-caramel text-cream py-4 whitespace-nowrap font-d font-extrabold text-xl';band.setAttribute('aria-hidden','true');
+band.innerHTML='<div class="run inline-block">'+'Тянется &#10022; Тает &#10022; Радует &#10022; Та самая &#10022; '.repeat(8)+'</div>';$('#about').before(band);
+if(calm)return;
+const h=$('h1');h.setAttribute('aria-label',h.textContent);h.innerHTML=[...h.textContent].map((l,i)=>`<span class="ltr" aria-hidden="true" style="animation-delay:${i*.08}s,${1+i*.15}s">${l}</span>`).join('');
+const hs=h.parentElement;for(let i=0;i<18;i++){const d=document.createElement('i');d.className='rain';d.style.cssText=`left:${Math.random()*100}%;animation-duration:${5+Math.random()*7}s;animation-delay:-${Math.random()*9}s;scale:${.5+Math.random()}`;hs.appendChild(d)}
+const io=new IntersectionObserver(a=>a.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
+$$('#about h2,.tilt,#lab>div,#kitchen>div,#pan').forEach((el,i)=>{el.classList.add('rv');el.style.transitionDelay=(i%3)*.12+'s';io.observe(el)});
+function dot(x,y,dx,dy,color,size,ms){const d=document.createElement('i');d.style.cssText=`position:fixed;z-index:50;pointer-events:none;left:${x}px;top:${y}px;width:${size}px;height:${size}px;border-radius:50%;background:${color};box-shadow:0 1px 4px rgba(0,0,0,.25)`;document.body.appendChild(d);
+ d.animate([{transform:'translate(0,0) scale(1)'},{transform:`translate(${dx}px,${dy}px) scale(0)`}],{duration:ms,easing:'cubic-bezier(.2,.7,.3,1)'}).onfinish=()=>d.remove()}
+const tones=['#FFFDF7','#C67D3B','#0047AB'];
+document.addEventListener('click',e=>{if(!e.target.closest('button'))return;const r=e.target.getBoundingClientRect(),x=e.clientX||r.x+r.width/2,y=e.clientY||r.y+r.height/2;
+ for(let i=0;i<18;i++){const a=i/18*6.28,v=40+Math.random()*70;dot(x,y,Math.cos(a)*v,Math.sin(a)*v+30,tones[i%3],6+Math.random()*9,800)}});
+let last=0;hs.addEventListener('pointermove',e=>{if(e.timeStamp-last<50)return;last=e.timeStamp;dot(e.clientX,e.clientY,(Math.random()-.5)*30,50,'#FFFDF7',10,700)});
+$('#add').addEventListener('click',e=>{const a=e.target.getBoundingClientRect(),b=$('#cartBtn').getBoundingClientRect();dot(a.x+a.width/2,a.y,b.x-a.x-a.width/2+b.width/2,b.y-a.y,'#C67D3B',34,900);
+ setTimeout(()=>$('#cartBtn').animate([{scale:1},{scale:1.4},{scale:1}],{duration:450}),600)});
+$('#guests').addEventListener('input',()=>$('#cans').animate([{scale:1.15},{scale:1}],{duration:250}));
+$$('[data-f]').forEach(b=>b.addEventListener('click',()=>$('#flavorText').animate([{opacity:0,translate:'0 20px'},{opacity:1,translate:'0'}],{duration:600})));
+})();
+</script>
+</body>
+</html>
